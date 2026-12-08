@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">NiPEK Components Open</string>
+    <string name="preview_progress">Progress Indicator</string>
+    <string name="preview_wheel">Wheel Picker</string>
+    <string name="preview_progress_sample">進捗表示のサンプル</string>
+    <string name="preview_wheel_sample">表示する進捗率</string>
+    <string name="preview_reset">リセット</string>
+</resources>

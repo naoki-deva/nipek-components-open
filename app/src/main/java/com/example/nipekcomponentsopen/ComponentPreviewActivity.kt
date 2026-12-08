@@ -1,0 +1,107 @@
+package com.example.nipekcomponentsopen
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.example.nipek_components_open.NiPEKProgressIndicator
+import com.example.nipek_components_open.NiPEKTopBar
+import com.example.nipek_components_open.NiPEKWheelPicker
+import java.text.NumberFormat
+import kotlin.math.roundToInt
+
+class ComponentPreviewActivity : Activity() {
+    private lateinit var wheel: NiPEKWheelPicker
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val percentages = (0..100 step 5).map { it / 100f }
+        val percentFormat = NumberFormat.getPercentInstance(resources.configuration.locales[0])
+        val labels = percentages.map { percentFormat.format(it.toDouble()) }
+        val defaultIndex = percentages.indexOf(0.5f)
+        val initialIndex = savedInstanceState?.getInt(SELECTED_INDEX) ?: defaultIndex
+        val progressLabel = TextView(this).apply { textSize = 17f }
+        val indicator = NiPEKProgressIndicator(this).apply {
+            style = NiPEKProgressIndicator.Style(heightDp = 10f)
+            contentDescription = getString(R.string.preview_progress_sample)
+        }
+        fun showProgress(index: Int) {
+            progressLabel.text = labels[index]
+            indicator.progress = percentages[index]
+        }
+        wheel = NiPEKWheelPicker(this).apply {
+            contentDescription = getString(R.string.preview_wheel_sample)
+            setItems(labels, initialIndex)
+            onSelectionChanged = { index, _ -> showProgress(index) }
+        }
+        showProgress(initialIndex)
+
+        val topBar = NiPEKTopBar(this).apply {
+            title = getString(R.string.app_name)
+            avoidSystemBars = true
+            setEndAction(getString(R.string.preview_reset)) {
+                wheel.selectedIndex = defaultIndex
+                showProgress(defaultIndex)
+            }
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), dp(32))
+            addView(heading(R.string.preview_progress))
+            addView(progressLabel, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(8)
+            })
+            addView(indicator, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(heading(R.string.preview_wheel), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = dp(36)
+            })
+            addView(wheel, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                topMargin = dp(8)
+                gravity = Gravity.CENTER_HORIZONTAL
+            })
+        }
+        val scroll = ScrollView(this).apply {
+            addView(content)
+            setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                view.setPadding(bars.left, 0, bars.right, bars.bottom)
+                insets
+            }
+        }
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(topBar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        })
+        window.insetsController?.setSystemBarsAppearance(
+            if (topBar.foregroundColor == Color.BLACK) APPEARANCE_LIGHT_STATUS_BARS else 0,
+            APPEARANCE_LIGHT_STATUS_BARS,
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(SELECTED_INDEX, wheel.selectedIndex)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun heading(label: Int) = TextView(this).apply {
+        setText(label)
+        textSize = 22f
+        isAccessibilityHeading = true
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
+    private companion object {
+        const val SELECTED_INDEX = "selectedIndex"
+    }
+}
