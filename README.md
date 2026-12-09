@@ -2,8 +2,8 @@
 
 DeVaOS向けのAndroid Viewコンポーネントです。既存のAndroidプロジェクト内で、
 利用側モジュールの `build.gradle.kts` に `implementation(project(":nipek-components-open"))`
-を追加してください。対象はAPI 34以降です。同梱の `:app` では、Wheel Pickerで
-プレビューの進捗率を変更し、TopBarの「リセット」で初期値に戻せます。
+を追加してください。対象はAPI 34以降です。同梱の `:app` では、Wheel Pickerまたは
+Listのプリセットで進捗率を変更し、TopBarの「リセット」で初期値に戻せます。
 
 ## Progress Indicator
 
@@ -86,3 +86,27 @@ container.addView(topBar, MATCH_PARENT, WRAP_CONTENT)
 - edge-to-edgeの画面でステータスバーの背後から描くときは、`avoidSystemBars = true` を指定します。タイトルと操作だけが上端・左右のセーフエリアを避け、背景は全幅に描かれます。ステータスバーのアイコン色は画面側で設定します。
 
 [公式仕様](https://devadesignsystemdocs.devadeepmind.workers.dev/docs/components/navigation/topbar)
+
+## List
+
+関連する選択肢を縦に並べ、行全体をタップするとその行のアクションを実行します。
+
+```kotlin
+import com.example.nipek_components_open.NiPEKList
+
+val choices = NiPEKList(context).apply {
+    setItems(listOf(
+        NiPEKList.Item("写真を撮る") { openCamera() },
+        NiPEKList.Item("端末から選ぶ") { openPhotoPicker() },
+    ))
+}
+container.addView(choices)
+```
+
+- 遷移、値の更新、ダイアログの表示などを行ごとに指定できます。無効な項目には `Item(..., enabled = false)`、リスト全体を一時的に無効にするには `choices.isEnabled = false` を使います。非同期処理では完了時に有効へ戻してください。
+- 連続操作による二重遷移を抑えるため、既定では操作を受け付けてから350msの間、同じListでの次の操作をスキップします。`actionIntervalMillis` で間隔を調整でき、`0` で解除できます。
+- `retainSelection = true` にすると、最後に操作した1行を選択表示します。`selectedItemId` でも選択を更新でき、`null` で解除できます。このプロパティを更新してもアクションは実行されません。`setItems` 後も同じIDがあれば選択を保持します。ラベルが変わる場合や重複する場合は、各行に固有の `id` を渡してください。画面再生成時の復元は、項目の設定後に画面側から `selectedItemId` を指定します。
+- ライト・ダークの配色は画面のモードに自動で追従します。`Style` でモードごとの色、最小行高、余白、行間、角丸、ラベルの文字サイズを調整できます。コンテナの角丸は行の角丸と内側の余白に連動し、長いラベルや拡大文字は折り返して行の高さが広がります。
+- 画面のスクロール領域に配置します。`setItems(emptyList())` では行と背景が消えます。空の理由、読み込み中、エラーと再試行は画面の文脈に合わせて表示してください。
+
+[公式仕様](https://devadesignsystemdocs.devadeepmind.workers.dev/docs/components/layout/lists-and-cards)

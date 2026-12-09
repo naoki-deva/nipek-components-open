@@ -1,5 +1,6 @@
 package com.example.nipek_components_open
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -25,6 +26,83 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ComponentBehaviorTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun listDispatchesOneActionAndKeepsSelectionByIdWhenItemsChange() =
+        instrumentation.runOnMainSync {
+            val activations = mutableListOf<String>()
+            val first = NiPEKList.Item("First", id = "first") { activations.add("first") }
+            val second = NiPEKList.Item("Second", id = "second") { activations.add("second") }
+            val list = NiPEKList(instrumentation.targetContext).apply {
+                retainSelection = true
+                actionIntervalMillis = 10_000
+                setItems(listOf(first, second, second.copy(id = "disabled", enabled = false)))
+            }
+            val rows = list.getChildAt(0) as LinearLayout
+            val click = AccessibilityNodeInfo.ACTION_CLICK
+            assertTrue(rows.getChildAt(0).performAccessibilityAction(click, null))
+            rows.getChildAt(1).performClick()
+            assertEquals(listOf("first"), activations)
+            assertEquals("first", list.selectedItemId)
+            assertTrue(rows.getChildAt(0).isSelected)
+
+            list.actionIntervalMillis = 0
+            val disabledRow = rows.getChildAt(2)
+            assertFalse(disabledRow.isEnabled)
+            assertFalse(disabledRow.performAccessibilityAction(click, null))
+            disabledRow.performClick()
+            list.isEnabled = false
+            rows.getChildAt(1).performClick()
+            assertEquals(listOf("first"), activations)
+            list.isEnabled = true
+            rows.getChildAt(1).performClick()
+            assertEquals(listOf("first", "second"), activations)
+            assertFalse(rows.getChildAt(0).isSelected)
+
+            list.setItems(listOf(second.copy(label = "Renamed"), first))
+            assertTrue(rows.getChildAt(0).isSelected)
+            list.setItems(listOf(first))
+            assertNull(list.selectedItemId)
+            list.setItems(emptyList())
+            assertEquals(0, rows.childCount)
+            assertNull(rows.background)
+        }
+
+    @Test
+    fun listRendersThemeColorsAndLetsScaledLabelsWrap() = instrumentation.runOnMainSync {
+        val context = instrumentation.targetContext
+        for (mode in listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES)) {
+            val config = Configuration(context.resources.configuration).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
+                fontScale = 2f
+            }
+            val list = NiPEKList(context.createConfigurationContext(config)).apply {
+                setItems(listOf(
+                    NiPEKList.Item("A short choice") {},
+                    NiPEKList.Item("A longer choice whose label needs to wrap at this width") {},
+                ))
+            }
+            val density = list.resources.displayMetrics.density
+            val widthSpec = View.MeasureSpec.makeMeasureSpec((220 * density).toInt(), View.MeasureSpec.EXACTLY)
+            val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            list.measure(widthSpec, heightSpec)
+            list.layout(0, 0, list.measuredWidth, list.measuredHeight)
+
+            val rows = list.getChildAt(0) as LinearLayout
+            val first = rows.getChildAt(0) as TextView
+            val second = rows.getChildAt(1) as TextView
+            val colors = if (mode == Configuration.UI_MODE_NIGHT_YES) list.style.darkColors else list.style.lightColors
+            val bitmap = Bitmap.createBitmap(list.width, list.height, Bitmap.Config.ARGB_8888)
+            list.draw(Canvas(bitmap))
+
+            assertEquals(colors.container, bitmap.getPixel(list.width / 2, rows.paddingTop / 2))
+            assertEquals(colors.row, bitmap.getPixel(list.width / 2, first.top + 2))
+            assertEquals(colors.label, first.currentTextColor)
+            assertTrue(second.lineCount > first.lineCount)
+            assertTrue(second.height > first.height)
+            assertEquals(0, second.layout.getEllipsisCount(second.lineCount - 1))
+        }
+    }
 
     @Test
     fun topBarFadesAcrossTheWidthAndKeepsItsForegroundOpaque() =

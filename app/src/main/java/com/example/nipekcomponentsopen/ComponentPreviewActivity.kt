@@ -11,6 +11,7 @@ import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.example.nipek_components_open.NiPEKList
 import com.example.nipek_components_open.NiPEKProgressIndicator
 import com.example.nipek_components_open.NiPEKTopBar
 import com.example.nipek_components_open.NiPEKWheelPicker
@@ -33,15 +34,24 @@ class ComponentPreviewActivity : Activity() {
             style = NiPEKProgressIndicator.Style(heightDp = 10f)
             contentDescription = getString(R.string.preview_progress_sample)
         }
+        val presets = listOf(0.25f, 0.5f, 0.75f).map(percentages::indexOf)
+        val progressPresets = NiPEKList(this)
         fun showProgress(index: Int) {
             progressLabel.text = labels[index]
             indicator.progress = percentages[index]
+            progressPresets.selectedItemId = labels[index].takeIf { index in presets }
         }
         wheel = NiPEKWheelPicker(this).apply {
             contentDescription = getString(R.string.preview_wheel_sample)
             setItems(labels, initialIndex)
             onSelectionChanged = { index, _ -> showProgress(index) }
         }
+        progressPresets.setItems(presets.map { index ->
+            NiPEKList.Item(labels[index]) {
+                wheel.selectedIndex = index
+                showProgress(index)
+            }
+        })
         showProgress(initialIndex)
 
         val topBar = NiPEKTopBar(this).apply {
@@ -67,6 +77,12 @@ class ComponentPreviewActivity : Activity() {
             addView(wheel, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
                 topMargin = dp(8)
                 gravity = Gravity.CENTER_HORIZONTAL
+            })
+            addView(heading(R.string.preview_list), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = dp(36)
+            })
+            addView(progressPresets, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                topMargin = dp(8)
             })
         }
         val scroll = ScrollView(this).apply {
